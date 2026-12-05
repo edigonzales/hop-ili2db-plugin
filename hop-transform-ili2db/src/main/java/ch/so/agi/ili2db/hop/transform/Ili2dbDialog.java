@@ -36,6 +36,8 @@ import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.layout.FormAttachment;
 import org.eclipse.swt.layout.FormData;
 import org.eclipse.swt.layout.FormLayout;
+import org.eclipse.swt.layout.GridData;
+import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
@@ -219,21 +221,12 @@ public class Ili2dbDialog extends BaseTransformDialog {
             });
     lastControl = wConnection;
 
-    wGpkgTarget =
-        ValueOrFieldControl.builder(mainComposite, variables)
-            .editor(EditorKind.FILE_SAVE)
-            .fileExtensions("*.gpkg", "*.*")
-            .browseStrategy((parent, vars, value, editor, extensions, names) ->
-                browseLocalFile(parent, value, editor, extensions))
-            .fieldProvider(this::previousFieldNames)
-            .onChange(input::setChanged)
-            .build();
-    placeControl(
-        mainComposite,
+    Composite gpkgRow = createRow(mainComposite, lastControl);
+    wGpkgTarget = createValueInput(
+        gpkgRow,
         BaseMessages.getString(PKG, "Ili2dbDialog.GpkgTarget.Label"),
-        wGpkgTarget,
-        lastControl);
-    lastControl = wGpkgTarget;
+        EditorKind.FILE_SAVE, "*.gpkg", "*.*");
+    lastControl = gpkgRow;
 
     wSchemaName = new TextVar(variables, mainComposite, SWT.SINGLE | SWT.LEFT | SWT.BORDER);
     wSchemaName.addModifyListener(e -> input.setChanged());
@@ -244,21 +237,12 @@ public class Ili2dbDialog extends BaseTransformDialog {
         lastControl);
     lastControl = wSchemaName;
 
-    wImportSource =
-        ValueOrFieldControl.builder(mainComposite, variables)
-            .editor(EditorKind.FILE_OPEN)
-            .fileExtensions("*.xtf", "*.xml", "*.itf", "*.*")
-            .browseStrategy((parent, vars, value, editor, extensions, names) ->
-                browseLocalFile(parent, value, editor, extensions))
-            .fieldProvider(this::previousFieldNames)
-            .onChange(input::setChanged)
-            .build();
-    placeControl(
-        mainComposite,
+    Composite importRow = createRow(mainComposite, lastControl);
+    wImportSource = createValueInput(
+        importRow,
         BaseMessages.getString(PKG, "Ili2dbDialog.ImportFilePath.Label"),
-        wImportSource,
-        lastControl);
-    lastControl = wImportSource;
+        EditorKind.FILE_OPEN, "*.xtf", "*.xml", "*.itf", "*.*");
+    lastControl = importRow;
 
     wModelName = new TextVar(variables, mainComposite, SWT.SINGLE | SWT.LEFT | SWT.BORDER);
     wModelName.addModifyListener(e -> input.setChanged());
@@ -404,17 +388,11 @@ public class Ili2dbDialog extends BaseTransformDialog {
     layout.marginHeight = PropsUi.getFormMargin();
     datasetComposite.setLayout(layout);
 
-    wDataset =
-        ValueOrFieldControl.builder(datasetComposite, variables)
-            .editor(EditorKind.TEXT)
-            .fieldProvider(this::previousFieldNames)
-            .onChange(input::setChanged)
-            .build();
-    placeControl(
-        datasetComposite,
+    Composite datasetRow = createRow(datasetComposite, null);
+    wDataset = createValueInput(
+        datasetRow,
         BaseMessages.getString(PKG, "Ili2dbDialog.DatasetName.Label"),
-        wDataset,
-        null);
+        EditorKind.TEXT);
 
     datasetTab.setControl(datasetComposite);
   }
@@ -473,17 +451,17 @@ public class Ili2dbDialog extends BaseTransformDialog {
         lastControl);
     lastControl = wCreateLogFile;
 
-    wLogDirectory = new TextVar(variables, outputComposite, SWT.SINGLE | SWT.LEFT | SWT.BORDER);
+    Composite logDirectoryEditor =
+        createRowEditor(
+            outputComposite,
+            BaseMessages.getString(PKG, "Ili2dbDialog.LogDirectory.Label"),
+            lastControl, 2);
+    wLogDirectory = new TextVar(variables, logDirectoryEditor, SWT.SINGLE | SWT.LEFT | SWT.BORDER);
+    PropsUi.setLook(wLogDirectory);
+    wLogDirectory.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, true));
     wLogDirectory.addModifyListener(e -> input.setChanged());
-    wbLogDirectory = new Button(outputComposite, SWT.PUSH | SWT.CENTER);
-    placeControlWithBrowse(
-        outputComposite,
-        BaseMessages.getString(PKG, "Ili2dbDialog.LogDirectory.Label"),
-        wLogDirectory,
-        lastControl,
-        wbLogDirectory,
-        e -> browseDirectory(wLogDirectory));
-    lastControl = wLogDirectory;
+    wbLogDirectory = addBrowseButton(logDirectoryEditor, e -> browseDirectory(wLogDirectory));
+    lastControl = logDirectoryEditor.getParent();
 
     wOutputLogFilePathField = new Text(outputComposite, SWT.SINGLE | SWT.LEFT | SWT.BORDER);
     wOutputLogFilePathField.addModifyListener(e -> input.setChanged());
@@ -517,39 +495,100 @@ public class Ili2dbDialog extends BaseTransformDialog {
     control.setLayoutData(fdControl);
   }
 
-  private void placeControlWithBrowse(
-      Composite parent,
-      String labelText,
-      Control control,
-      Control under,
-      Button browseButton,
-      org.eclipse.swt.widgets.Listener browseListener) {
-    int middle = props.getMiddlePct();
-    int margin = PropsUi.getMargin();
+  private ValueOrFieldControl createValueInput(
+      Composite row, String labelText, EditorKind kind, String... extensions) {
+    Composite editor = createRowEditor(row, labelText, null, 1);
+    Composite statusArea = new Composite(row, SWT.NONE);
+    GridLayout statusLayout = new GridLayout(1, false);
+    statusLayout.marginWidth = 0;
+    statusLayout.marginHeight = 0;
+    statusArea.setLayout(statusLayout);
+    PropsUi.setLook(statusArea);
 
-    Label label = new Label(parent, SWT.RIGHT);
+    Label status = new Label(statusArea, SWT.WRAP);
+    PropsUi.setLook(status);
+    status.setForeground(row.getDisplay().getSystemColor(SWT.COLOR_DARK_RED));
+    GridData statusData = new GridData(SWT.FILL, SWT.CENTER, true, false);
+    statusData.widthHint = 0;
+    statusData.exclude = true;
+    status.setLayoutData(statusData);
+    status.setVisible(false);
+    FormData statusAreaData = new FormData();
+    statusAreaData.left = new FormAttachment(props.getMiddlePct());
+    statusAreaData.right = new FormAttachment(100);
+    statusAreaData.top = new FormAttachment(editor.getParent(), 0);
+    statusArea.setLayoutData(statusAreaData);
+
+    var builder = ValueOrFieldControl.builder(editor, variables)
+        .editor(kind)
+        .fieldProvider(this::previousFieldNames)
+        .onChange(input::setChanged);
+    if (kind != EditorKind.TEXT) {
+      builder.fileExtensions(extensions)
+          .browseStrategy((parent, vars, value, mode, filters, names) ->
+              browseLocalFile(parent, value, mode, filters));
+    }
+    ValueOrFieldControl control = builder.onStatus(message -> {
+      status.setText(message);
+      statusData.exclude = message.isEmpty();
+      status.setVisible(!message.isEmpty());
+      row.getParent().layout(true, true);
+    }).build();
+    control.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, true));
+    return control;
+  }
+
+  private static Composite createRow(Composite parent, Control under) {
+    Composite row = new Composite(parent, SWT.NONE);
+    PropsUi.setLook(row);
+    row.setLayout(new FormLayout());
+    FormData rowData = new FormData();
+    rowData.left = new FormAttachment(0);
+    rowData.right = new FormAttachment(100);
+    rowData.top = under == null
+        ? new FormAttachment(0)
+        : new FormAttachment(under, PropsUi.getMargin());
+    row.setLayoutData(rowData);
+    return row;
+  }
+
+  private Composite createRowEditor(Composite parent, String labelText, Control under, int columns) {
+    int margin = PropsUi.getMargin();
+    Composite row = createRow(parent, under);
+
+    Label label = new Label(row, SWT.RIGHT);
     label.setText(labelText);
     PropsUi.setLook(label);
-    FormData fdLabel = new FormData();
-    fdLabel.left = new FormAttachment(0, 0);
-    fdLabel.right = new FormAttachment(middle, -margin);
-    fdLabel.top = under == null ? new FormAttachment(0, 0) : new FormAttachment(under, margin);
-    label.setLayoutData(fdLabel);
+    Composite editor = new Composite(row, SWT.NONE);
+    PropsUi.setLook(editor);
+    GridLayout grid = new GridLayout(columns, false);
+    grid.marginWidth = 0;
+    grid.marginHeight = 0;
+    grid.horizontalSpacing = margin;
+    editor.setLayout(grid);
 
-    browseButton.setText(BaseMessages.getString(PKG, "System.Button.Browse"));
-    PropsUi.setLook(browseButton);
-    FormData fdBrowse = new FormData();
-    fdBrowse.right = new FormAttachment(100, 0);
-    fdBrowse.top = under == null ? new FormAttachment(0, 0) : new FormAttachment(under, 0);
-    browseButton.setLayoutData(fdBrowse);
-    browseButton.addListener(SWT.Selection, browseListener);
+    int middle = props.getMiddlePct();
+    FormData editorData = new FormData();
+    editorData.left = new FormAttachment(middle);
+    editorData.right = new FormAttachment(100);
+    editorData.top = new FormAttachment(0);
+    editorData.bottom = new FormAttachment(100);
+    editor.setLayoutData(editorData);
+    FormData labelData = new FormData();
+    labelData.left = new FormAttachment(0);
+    labelData.right = new FormAttachment(middle, -margin);
+    labelData.top = new FormAttachment(editor, 0, SWT.CENTER);
+    label.setLayoutData(labelData);
+    return editor;
+  }
 
-    PropsUi.setLook(control);
-    FormData fdControl = new FormData();
-    fdControl.left = new FormAttachment(middle, 0);
-    fdControl.right = new FormAttachment(browseButton, -margin);
-    fdControl.top = under == null ? new FormAttachment(0, 0) : new FormAttachment(under, margin);
-    control.setLayoutData(fdControl);
+  private static Button addBrowseButton(Composite editor, org.eclipse.swt.widgets.Listener listener) {
+    Button button = new Button(editor, SWT.PUSH);
+    button.setText(BaseMessages.getString(PKG, "System.Button.Browse"));
+    PropsUi.setLook(button);
+    button.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
+    button.addListener(SWT.Selection, listener);
+    return button;
   }
 
   private String[] previousFieldNames() throws HopTransformException {
