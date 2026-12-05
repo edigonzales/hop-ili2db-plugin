@@ -33,6 +33,8 @@ import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.layout.FormAttachment;
 import org.eclipse.swt.layout.FormData;
 import org.eclipse.swt.layout.FormLayout;
+import org.eclipse.swt.layout.GridData;
+import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
@@ -209,17 +211,17 @@ public class ActionIli2dbDialog extends ActionDialog {
     }
     lastControl = wConnection;
 
-    wGpkgFilePath = new TextVar(variables, mainComposite, SWT.SINGLE | SWT.LEFT | SWT.BORDER);
+    Composite gpkgFilePathEditor =
+        createRowEditor(
+            mainComposite,
+            BaseMessages.getString(PKG, "ActionIli2dbDialog.GpkgTarget.Label"),
+            lastControl);
+    wGpkgFilePath = new TextVar(variables, gpkgFilePathEditor, SWT.SINGLE | SWT.LEFT | SWT.BORDER);
+    PropsUi.setLook(wGpkgFilePath);
+    wGpkgFilePath.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, true));
     wGpkgFilePath.addModifyListener(e -> action.setChanged());
-    wbGpkgFilePath = new Button(mainComposite, SWT.PUSH | SWT.CENTER);
-    placeControlWithBrowse(
-        mainComposite,
-        BaseMessages.getString(PKG, "ActionIli2dbDialog.GpkgTarget.Label"),
-        wGpkgFilePath,
-        lastControl,
-        wbGpkgFilePath,
-        e -> browseSaveFile(wGpkgFilePath, new String[] {"*.gpkg", "*.*"}));
-    lastControl = wGpkgFilePath;
+    wbGpkgFilePath = addBrowseButton(gpkgFilePathEditor, e -> browseSaveFile(wGpkgFilePath, new String[] {"*.gpkg", "*.*"}));
+    lastControl = gpkgFilePathEditor.getParent();
 
     wSchemaName = new TextVar(variables, mainComposite, SWT.SINGLE | SWT.LEFT | SWT.BORDER);
     wSchemaName.addModifyListener(e -> action.setChanged());
@@ -230,17 +232,17 @@ public class ActionIli2dbDialog extends ActionDialog {
         lastControl);
     lastControl = wSchemaName;
 
-    wImportFilePath = new TextVar(variables, mainComposite, SWT.SINGLE | SWT.LEFT | SWT.BORDER);
+    Composite importFilePathEditor =
+        createRowEditor(
+            mainComposite,
+            BaseMessages.getString(PKG, "ActionIli2dbDialog.ImportFilePath.Label"),
+            lastControl);
+    wImportFilePath = new TextVar(variables, importFilePathEditor, SWT.SINGLE | SWT.LEFT | SWT.BORDER);
+    PropsUi.setLook(wImportFilePath);
+    wImportFilePath.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, true));
     wImportFilePath.addModifyListener(e -> action.setChanged());
-    wbImportFilePath = new Button(mainComposite, SWT.PUSH | SWT.CENTER);
-    placeControlWithBrowse(
-        mainComposite,
-        BaseMessages.getString(PKG, "ActionIli2dbDialog.ImportFilePath.Label"),
-        wImportFilePath,
-        lastControl,
-        wbImportFilePath,
-        e -> browseFile(wImportFilePath, new String[] {"*.xtf", "*.xml", "*.itf", "*.*"}));
-    lastControl = wImportFilePath;
+    wbImportFilePath = addBrowseButton(importFilePathEditor, e -> browseFile(wImportFilePath, new String[] {"*.xtf", "*.xml", "*.itf", "*.*"}));
+    lastControl = importFilePathEditor.getParent();
 
     wModelName = new TextVar(variables, mainComposite, SWT.SINGLE | SWT.LEFT | SWT.BORDER);
     wModelName.addModifyListener(e -> action.setChanged());
@@ -411,39 +413,50 @@ public class ActionIli2dbDialog extends ActionDialog {
     control.setLayoutData(fdControl);
   }
 
-  private void placeControlWithBrowse(
-      Composite parent,
-      String labelText,
-      Control control,
-      Control under,
-      Button browseButton,
-      org.eclipse.swt.widgets.Listener browseListener) {
-    int middle = props.getMiddlePct();
+  private Composite createRowEditor(Composite parent, String labelText, Control under) {
     int margin = PropsUi.getMargin();
+    Composite row = new Composite(parent, SWT.NONE);
+    PropsUi.setLook(row);
+    row.setLayout(new FormLayout());
+    FormData rowData = new FormData();
+    rowData.left = new FormAttachment(0);
+    rowData.right = new FormAttachment(100);
+    rowData.top = under == null ? new FormAttachment(0) : new FormAttachment(under, margin);
+    row.setLayoutData(rowData);
 
-    Label label = new Label(parent, SWT.RIGHT);
+    Label label = new Label(row, SWT.RIGHT);
     label.setText(labelText);
     PropsUi.setLook(label);
-    FormData fdLabel = new FormData();
-    fdLabel.left = new FormAttachment(0, 0);
-    fdLabel.right = new FormAttachment(middle, -margin);
-    fdLabel.top = under == null ? new FormAttachment(0, 0) : new FormAttachment(under, margin);
-    label.setLayoutData(fdLabel);
+    Composite editor = new Composite(row, SWT.NONE);
+    PropsUi.setLook(editor);
+    GridLayout grid = new GridLayout(2, false);
+    grid.marginWidth = 0;
+    grid.marginHeight = 0;
+    grid.horizontalSpacing = margin;
+    editor.setLayout(grid);
 
-    browseButton.setText(BaseMessages.getString(PKG, "System.Button.Browse"));
-    PropsUi.setLook(browseButton);
-    FormData fdBrowse = new FormData();
-    fdBrowse.right = new FormAttachment(100, 0);
-    fdBrowse.top = under == null ? new FormAttachment(0, 0) : new FormAttachment(under, 0);
-    browseButton.setLayoutData(fdBrowse);
-    browseButton.addListener(SWT.Selection, browseListener);
+    int middle = props.getMiddlePct();
+    FormData editorData = new FormData();
+    editorData.left = new FormAttachment(middle);
+    editorData.right = new FormAttachment(100);
+    editorData.top = new FormAttachment(0);
+    editorData.bottom = new FormAttachment(100);
+    editor.setLayoutData(editorData);
+    FormData labelData = new FormData();
+    labelData.left = new FormAttachment(0);
+    labelData.right = new FormAttachment(middle, -margin);
+    labelData.top = new FormAttachment(editor, 0, SWT.CENTER);
+    label.setLayoutData(labelData);
+    return editor;
+  }
 
-    PropsUi.setLook(control);
-    FormData fdControl = new FormData();
-    fdControl.left = new FormAttachment(middle, 0);
-    fdControl.right = new FormAttachment(browseButton, -margin);
-    fdControl.top = under == null ? new FormAttachment(0, 0) : new FormAttachment(under, margin);
-    control.setLayoutData(fdControl);
+  private static Button addBrowseButton(Composite editor, org.eclipse.swt.widgets.Listener listener) {
+    Button button = new Button(editor, SWT.PUSH);
+    button.setText(BaseMessages.getString(PKG, "System.Button.Browse"));
+    PropsUi.setLook(button);
+    button.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
+    button.addListener(SWT.Selection, listener);
+    return button;
   }
 
   private void browseFile(TextVar textVar, String[] filterExtensions) {

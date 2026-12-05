@@ -3,6 +3,7 @@ package ch.so.agi.ili2db.hop.transform;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import ch.so.agi.hop.commons.core.SourceMode;
 import ch.so.agi.hop.commons.core.ValueOrField;
@@ -23,6 +24,8 @@ import org.apache.hop.pipeline.transform.TransformMeta;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Combo;
+import org.eclipse.swt.widgets.Control;
+import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Shell;
@@ -65,6 +68,11 @@ class Ili2dbDialogTest {
         try {
           selectMode(dialog, "wGpkgTarget", SourceMode.FIELD, "${TARGET}", "target_path");
           selectMode(dialog, "wImportSource", SourceMode.CONFIGURED, "${IMPORT}", "source_path");
+          var tabs = Arrays.stream(active.getChildren())
+              .filter(org.eclipse.swt.custom.CTabFolder.class::isInstance)
+              .map(org.eclipse.swt.custom.CTabFolder.class::cast).findFirst().orElseThrow();
+          tabs.setSelection(2);
+          active.layout(true, true);
           selectMode(dialog, "wDataset", SourceMode.FIELD, "${DATASET}", "dataset");
           assertEquals(before, meta.getXml());
           String button = BaseMessages.getString(
@@ -121,6 +129,7 @@ class Ili2dbDialogTest {
     var control = (ValueOrFieldControl) member.get(dialog);
     assertEquals(expected == SourceMode.FIELD ? SourceMode.CONFIGURED : SourceMode.FIELD,
         control.getValue().mode());
+    assertCentered(control);
     Combo selector = Arrays.stream(control.getChildren())
         .filter(Combo.class::isInstance)
         .map(Combo.class::cast)
@@ -129,6 +138,22 @@ class Ili2dbDialogTest {
     selector.select(expected == SourceMode.FIELD ? 1 : 0);
     selector.notifyListeners(SWT.Selection, new Event());
     assertEquals(new ValueOrField(expected, value, field), control.getValue());
+    assertCentered(control);
+  }
+
+  private static void assertCentered(ValueOrFieldControl field) {
+    var row = field.getParent().getParent();
+    Label label = Arrays.stream(row.getChildren())
+        .filter(Label.class::isInstance).map(Label.class::cast).findFirst().orElseThrow();
+    var labelBounds = label.getBounds();
+    var fieldBounds = row.getDisplay().map(field.getParent(), row, field.getBounds());
+    assertTrue(fieldBounds.height > 0);
+    assertTrue(Math.abs(2 * labelBounds.y + labelBounds.height
+        - 2 * fieldBounds.y - fieldBounds.height) <= 2);
+    for (Control widget : new Control[] {label, field}) {
+      var bounds = row.getDisplay().map(widget.getParent(), row, widget.getBounds());
+      assertTrue(bounds.y >= 0 && bounds.y + bounds.height <= row.getSize().y);
+    }
   }
 
   @Test
